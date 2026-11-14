@@ -55,9 +55,12 @@ export type Terms = Record<string, unknown>;
 
 export type WorstCase = { cents: number; sentence: string; severity: "red" | "green" };
 
-export type CompileResponse = { terms: Terms; canonical: string; plain: string[]; worstCase: WorstCase };
+/** Who drafted the terms (REQ-014). Absent in mock fixtures. draftNote says why the rules engine was used. */
+export type DraftInfo = { draftSource?: "claude-code" | "rules"; draftMs?: number; draftNote?: string };
 
-export type CreateWarrantResponse = { warrantId: string; termsHash: string; terms: Terms; canonical: string; plain: string[]; worstCase: WorstCase };
+export type CompileResponse = { terms: Terms; canonical: string; plain: string[]; worstCase: WorstCase } & DraftInfo;
+
+export type CreateWarrantResponse = { warrantId: string; termsHash: string } & CompileResponse;
 
 export type DemoStateResponse = { warrant: WarrantSummary | null; user: DemoUser; ledgerHead: { seq: number; hash: string } };
 
