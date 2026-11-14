@@ -7,6 +7,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { config } from "../shared/config.ts";
 import actRoutes from "./routes/act.ts";
 import demoRoutes from "./routes/demo.ts";
+import agentClaudeRoutes from "./routes/agent-claude.ts";
 import draftRoutes from "./routes/draft.ts";
 import draftClaudeRoutes from "./routes/draft-claude.ts";
 import ledgerRoutes from "./routes/ledger.ts";
@@ -102,7 +103,7 @@ export async function buildServer(options: { logger?: boolean } = {}): Promise<F
     decorateReply: false,
   });
 
-  for (const routes of [passkeyRoutes, warrantRoutes, actRoutes, revokeRoutes, ledgerRoutes, streamRoutes, draftRoutes, draftClaudeRoutes, ttsRoutes, demoRoutes, policyRoutes]) {
+  for (const routes of [passkeyRoutes, warrantRoutes, actRoutes, revokeRoutes, ledgerRoutes, streamRoutes, draftRoutes, draftClaudeRoutes, ttsRoutes, demoRoutes, agentClaudeRoutes, policyRoutes]) {
     await app.register(routes);
   }
   return app;

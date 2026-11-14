@@ -2,7 +2,7 @@
 // Mock mode (`?mock=1`, or the M key) returns src/mocks/<functionName>.json after 300 ms; Touch ID calls after 800 ms.
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import type {
-  AddPolicyResponse, ApprovalVerifyResponse, AuthOptionsResponse, CompileResponse, CreateWarrantResponse,
+  AddPolicyResponse, AgentStepResponse, ApprovalVerifyResponse, AuthOptionsResponse, CompileResponse, CreateWarrantResponse,
   DemoStateResponse, DemoStepResponse, InspectResponse, InstitutionStateResponse, LedgerResponse,
   LedgerVerifyResponse, PoliciesResponse, PolicyIndexResponse, RegisterOptionsResponse, ResetResponse,
   SessionResponse, TamperResponse, VerifyApprovalResponse, VerifyResponse,
@@ -127,6 +127,8 @@ export const verifyApproval = (warrantId: string) =>
 
 export const work = () => (mock ? fixture<DemoStepResponse>("work") : post<DemoStepResponse>("/api/demo/work"));
 export const blocked = () => (mock ? fixture<DemoStepResponse>("blocked") : post<DemoStepResponse>("/api/demo/blocked"));
+/** Live agent (Claude Code CLI on the gate's laptop); ~10–30 s. Mock: the scripted claims. */
+export const agent = () => (mock ? fixture<AgentStepResponse>("blocked", 1500) : post<AgentStepResponse>("/api/demo/agent"));
 export const sensitive = async () => {
   if (!mock) return post<DemoStepResponse>("/api/demo/sensitive");
   const r = await fixture<DemoStepResponse>("sensitive");
