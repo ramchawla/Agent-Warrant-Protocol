@@ -45,6 +45,10 @@ export type DemoStepResponse = {
   counts?: { allowed: number; denied: number; remainingCents: number; elapsedMs: number };                          // burst only
 };
 
+/** POST /api/demo/agent: chapter 5 driven by the Claude Code CLI on the laptop (or the scripted fallback). */
+export type AgentRun = { source: "claude-code" | "scripted"; transcript: { role: "agent" | "gate"; text: string }[]; ms: number; note?: string };
+export type AgentStepResponse = DemoStepResponse & { agent?: AgentRun };
+
 // ---- route responses ----
 
 export type DemoUser = { userId: string; name: string; hasPasskey: boolean };
