@@ -29,6 +29,27 @@ function Canonical({ text, tone }: { text: string; tone: string }) {
   );
 }
 
+/** REQ-014: who drafted the terms. Live mode only (mock fixtures carry no draftSource). */
+function DraftLabel({ busy, compiled }: { busy: boolean; compiled: CompileResponse | null }) {
+  if (api.isMock()) return null;
+  if (busy)
+    return (
+      <p role="status" className="mt-4 flex items-center gap-2 text-[13px] text-muted">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" aria-hidden />
+        Claude Code on this laptop is drafting the terms…
+      </p>
+    );
+  if (!compiled?.draftSource) return null;
+  const secs = compiled.draftMs ? ` · ${(compiled.draftMs / 1000).toFixed(1)} s` : "";
+  return compiled.draftSource === "claude-code" ? (
+    <p className="mt-4 text-[12.5px] text-faint">Drafted by Claude Code · validated by the gate{secs}</p>
+  ) : (
+    <p className="mt-4 text-[12.5px] text-faint">
+      Drafted by the rules engine{compiled.draftNote ? <span className="text-muted"> · {compiled.draftNote}</span> : null}
+    </p>
+  );
+}
+
 function Artifact({ complete, Narrative }: ChapterProps) {
   const { update, setResult, world } = useStory();
   const savingsCents = world.savingsCents ?? DOC_SAVINGS_CENTS;
@@ -82,7 +103,7 @@ function Artifact({ complete, Narrative }: ChapterProps) {
     try {
       const r = await api.createWarrant(text);
       setCreated(r);
-      const c = { terms: r.terms, canonical: r.canonical, plain: r.plain, worstCase: r.worstCase };
+      const { warrantId: _w, termsHash: _h, ...c } = r;
       setCompiled(c);
       update({ warrantId: r.warrantId, termsHash: r.termsHash });
       setResult(1, { text, compiled: c, created: r } satisfies Kept);
@@ -144,6 +165,7 @@ function Artifact({ complete, Narrative }: ChapterProps) {
             </PrimaryButton>
             {compiled && red && !busy && <span className="text-[13px] text-faint">Too much to hand over. Narrow it down first.</span>}
           </div>
+          <DraftLabel busy={busy} compiled={compiled} />
           {error && <p role="alert" className="mt-3 text-[13px] text-red">{error}</p>}
         </div>
       </Narrative>

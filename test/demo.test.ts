@@ -12,7 +12,7 @@ try {
   // no .env
 }
 const prefix = `demotest${randomBytes(3).toString("hex")}_`;
-Object.assign(process.env, { AWP_DB_PREFIX: prefix, AWP_ALLOW_TEST_AUTHENTICATOR: "1", AWP_FIXTURES: "0", REVIEWER_TOKEN: "demo-test-reviewer" });
+Object.assign(process.env, { AWP_DB_PREFIX: prefix, AWP_ALLOW_TEST_AUTHENTICATOR: "1", AWP_FIXTURES: "0", AWP_DRAFT: "rules", REVIEWER_TOKEN: "demo-test-reviewer" });
 
 const { config } = await import("../src/shared/config.ts");
 const skip = !(config.mongoUri.gate && config.mongoUri.bank && config.mongoUri.fintech && config.gatePrivateKey) && "database URIs or gate keys not set";

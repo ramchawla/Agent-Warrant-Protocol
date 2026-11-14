@@ -136,34 +136,56 @@ export function parseIntent(text: string): { perActionMaxCents: number; totalLim
   return { perActionMaxCents: per, totalLimitCents: total, merchant, wholeSavings: wholeSavings || total >= SAVINGS_CENTS };
 }
 
-function compile(text: string, ids: { warrantId: string; nonce: string }, now = new Date()) {
+/** What a draft may decide; everything else in the terms is fixed by the gate. */
+export type Draft = {
+  scope: Pick<Terms["scope"], "actions" | "accounts" | "merchants" | "destinations">;
+  perActionMaxCents: number;
+  totalLimitCents: number;
+  expiresAt?: Date;
+  wholeSavings?: boolean;
+};
+export type Drafted = { draft?: Draft; draftSource: "claude-code" | "rules"; draftMs: number; draftNote?: string };
+
+export function rulesDraft(text: string): Draft {
   const p = parseIntent(text);
+  return {
+    scope: { actions: ["payment.create", "data.export"], accounts: [SAVINGS], merchants: [p.merchant], destinations: ["fintech", "llm"] },
+    perActionMaxCents: p.perActionMaxCents,
+    totalLimitCents: p.totalLimitCents,
+    wholeSavings: p.wholeSavings,
+  };
+}
+
+// Hook for an LLM drafter (draft-claude.ts). Default: the rules engine.
+let drafter: (text: string) => Promise<Drafted> = async () => ({ draftSource: "rules", draftMs: 0 });
+export const setDrafter = (fn: typeof drafter) => void (drafter = fn);
+
+async function draftAndCompile(text: string, ids: { warrantId: string; nonce: string }) {
+  const { draft, ...meta } = await drafter(text);
+  return { ...compile(draft ?? rulesDraft(text), ids), ...meta };
+}
+
+function compile(d: Draft, ids: { warrantId: string; nonce: string }, now = new Date()) {
   const terms: Terms = {
     v: 1,
     warrantId: ids.warrantId,
     userId: DEMO_USER,
     agentId: DEMO_AGENT,
     parentWarrantId: null,
-    scope: {
-      actions: ["payment.create", "data.export"],
-      accounts: [SAVINGS],
-      merchants: [p.merchant],
-      destinations: ["fintech", "llm"],
-      fields: FIELDS,
-    },
+    scope: { ...d.scope, fields: FIELDS },
     currency: "CAD",
-    perActionMaxCents: p.perActionMaxCents,
-    totalLimitCents: p.totalLimitCents,
+    perActionMaxCents: d.perActionMaxCents,
+    totalLimitCents: d.totalLimitCents,
     notBefore: now.toISOString(),
-    expiresAt: demoExpiry(now).toISOString(),
+    expiresAt: (d.expiresAt ?? demoExpiry(now)).toISOString(),
     nonce: ids.nonce,
   };
-  const stock = p.merchant === NVDA ? "NVDA" : "AAPL";
-  const cents = p.totalLimitCents;
-  const red = p.wholeSavings || cents > RED_ABOVE_CENTS;
+  const stocks = d.scope.merchants.map((m) => m.replace(/^BROKERAGE-/, ""));
+  const cents = d.totalLimitCents;
+  const red = d.wholeSavings || cents >= SAVINGS_CENTS || cents > RED_ABOVE_CENTS;
   const sentence = red
-    ? `Worst case: ${dollars(cents)} leaves your savings for one stock, today.`
-    : `Worst case: at most ${dollars(cents)} leaves your savings, ${dollars(p.perActionMaxCents)} at a time, only into ${stock}, until ${when(terms.expiresAt)}.`;
+    ? `Worst case: ${dollars(cents)} leaves your savings for ${stocks.length === 1 ? "one stock" : `${stocks.length} stocks`}, today.`
+    : `Worst case: at most ${dollars(cents)} leaves your savings, ${dollars(d.perActionMaxCents)} at a time, only into ${stocks.join(" and ")}, until ${when(terms.expiresAt)}.`;
   return { terms, canonical: jcs(terms), plain: plainTerms(terms), worstCase: { cents, sentence, severity: red ? ("red" as const) : ("green" as const) } };
 }
 
@@ -414,7 +436,7 @@ export default async function demoRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/demo/compile", async (req) => {
     const text = (req.body as { text?: unknown } | undefined)?.text;
     if (typeof text !== "string" || text.length > 500) throw fail(400, "body must be {text}");
-    return compile(text, { warrantId: "wrt_preview", nonce: "preview" });
+    return draftAndCompile(text, { warrantId: "wrt_preview", nonce: "preview" });
   });
 
   app.post("/api/demo/warrant", async (req) => {
@@ -422,7 +444,7 @@ export default async function demoRoutes(app: FastifyInstance): Promise<void> {
     if (typeof text !== "string" || text.length > 500) throw fail(400, "body must be {text}");
     await ensureAgent();
     const warrantId = newId("wrt");
-    const compiled = compile(text, { warrantId, nonce: newNonce() });
+    const { draftSource, draftMs, draftNote, ...compiled } = await draftAndCompile(text, { warrantId, nonce: newNonce() });
     const { terms } = compiled;
     const hash = termsHash(terms);
     const doc: WarrantDoc = {
@@ -455,7 +477,7 @@ export default async function demoRoutes(app: FastifyInstance): Promise<void> {
     }
     await demoMeta().replaceOne({ _id: "demo" }, { warrantId, userId: DEMO_USER }, { upsert: true });
     await ensureEnrolled();
-    return { warrantId, termsHash: hash, ...compiled };
+    return { warrantId, termsHash: hash, ...compiled, draftSource, draftMs, ...(draftNote && { draftNote }) };
   });
 
   app.get("/api/demo/state", async () => {
